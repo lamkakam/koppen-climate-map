@@ -34,6 +34,21 @@ test('loads the climate map workspace', async ({ page }) => {
 
   await page.mouse.wheel(0, -800);
   await expect(page.locator('canvas')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('explains why the map is blank when WebGL is lost', async ({ page }) => {
+  const firstMapTile = page.waitForRequest(/tile\.openstreetmap\.org/);
+  await page.goto('/');
+  await page.getByRole('button', { name: /acknowledge data license notice/i }).click();
+  await firstMapTile;
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  });
+
+  await expect(page.getByRole('alert')).toContainText(/WebGL is unavailable/i);
 });
 
 test('keeps desktop layer controls expanded in the upper-left with attribution bottom-right', async ({
