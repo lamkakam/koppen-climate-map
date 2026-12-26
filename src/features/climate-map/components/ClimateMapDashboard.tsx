@@ -38,6 +38,7 @@ export function ClimateMapDashboard() {
   );
   const [osmOpacity, setOsmOpacity] = useState(1);
   const [koppenOpacity, setKoppenOpacity] = useState(0.75);
+  const [isWebGLUnavailable, setIsWebGLUnavailable] = useState(false);
 
   const visibleClassIdList = useMemo(() => [...visibleClassIds], [visibleClassIds]);
   const layers = useMemo(
@@ -58,10 +59,36 @@ export function ClimateMapDashboard() {
         layers={layers}
         viewState={viewState}
         views={mapView}
+        onDeviceInitialized={(device) => {
+          void device.lost.then(() => {
+            setIsWebGLUnavailable(true);
+          });
+        }}
+        onError={(error) => {
+          console.error(error);
+
+          // deck.gl has no error type for this, only the message.
+          if (error.message.includes('Failed to create WebGL context')) {
+            setIsWebGLUnavailable(true);
+          }
+        }}
         onViewStateChange={({ viewState: nextViewState }) => {
           setViewState(clampViewState(nextViewState));
         }}
       />
+
+      {isWebGLUnavailable ? (
+        <div
+          className="absolute inset-x-4 top-4 z-10 rounded-lg border border-canopy-100 bg-white p-4 text-sm leading-6 text-canopy-900 shadow-panel lg:left-[25rem] lg:right-auto lg:max-w-md"
+          role="alert"
+        >
+          <p className="font-semibold">WebGL is unavailable</p>
+          <p className="mt-1">
+            The map needs WebGL, which your browser could not start or has stopped. Try restarting
+            your browser, and check that graphics acceleration is turned on in its settings.
+          </p>
+        </div>
+      ) : undefined}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-10 z-10 lg:bottom-auto lg:left-4 lg:right-auto lg:top-4">
         <LayerControls

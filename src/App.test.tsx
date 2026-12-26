@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -24,7 +25,14 @@ type TileLayerProps = {
   };
 };
 
+type DeckGLProps = {
+  readonly children?: ReactNode;
+  readonly onDeviceInitialized?: (device: { readonly lost: Promise<unknown> }) => void;
+  readonly onError?: (error: Error) => void;
+};
+
 const tileLayerProps: TileLayerProps[] = [];
+let deckProps: DeckGLProps = {};
 
 function getCheckboxInputs() {
   return screen.getAllByRole('checkbox') as HTMLInputElement[];
@@ -37,9 +45,11 @@ vi.mock('@deck.gl/core', () => ({
 }));
 
 vi.mock('@deck.gl/react', () => ({
-  default: ({ children }: { readonly children?: ReactNode }) => (
-    <div data-testid="deck-gl-canvas">{children}</div>
-  ),
+  default: (props: DeckGLProps) => {
+    deckProps = props;
+
+    return <div data-testid="deck-gl-canvas">{props.children}</div>;
+  },
 }));
 
 vi.mock('@deck.gl/geo-layers', () => ({
@@ -362,5 +372,46 @@ describe('App', () => {
       opacity: 0.2,
     });
     expect(new Set(tileLayerProps.map((props) => props.data))).toEqual(new Set(initialTileUrls));
+  });
+
+  it('explains why the map is blank when WebGL cannot start', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = new Error('Failed to create WebGL context: Could not create a WebGL context');
+
+    render(<App />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    act(() => deckProps.onError?.(error));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/WebGL is unavailable/i);
+    expect(consoleError).toHaveBeenCalledWith(error);
+    consoleError.mockRestore();
+  });
+
+  it('explains why the map is blank when WebGL is lost', async () => {
+    let loseDevice = () => {};
+    const lost = new Promise<void>((resolve) => {
+      loseDevice = resolve;
+    });
+
+    render(<App />);
+    act(() => deckProps.onDeviceInitialized?.({ lost }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    loseDevice();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/WebGL is unavailable/i);
+  });
+
+  it('logs other deck.gl errors without showing the WebGL message', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = new Error('Layer failed to render');
+
+    render(<App />);
+    act(() => deckProps.onError?.(error));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(consoleError).toHaveBeenCalledWith(error);
+    consoleError.mockRestore();
   });
 });
