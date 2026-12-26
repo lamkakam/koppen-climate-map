@@ -1,15 +1,14 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v*'
+  release:
+    types: [published]
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  build:
     name: Build and release
     runs-on: ubuntu-latest
 
@@ -55,14 +54,28 @@ jobs:
           cd dist
           zip -r "../${zip_name}" .
 
-      - name: Create GitHub Release
-        run: |
-          zip_name="koppen-climate-map-${GITHUB_REF_NAME}-dist.zip"
-          # Publishing a release from the GitHub UI also pushes the tag, so the release may already exist.
-          if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" "${zip_name}" --clobber
-          else
-            gh release create "${GITHUB_REF_NAME}" "${zip_name}" --title "${GITHUB_REF_NAME}" --notes "Release ${GITHUB_REF_NAME}" --verify-tag
-          fi
+      - name: Attach dist zip to the release
+        run: gh release upload "${GITHUB_REF_NAME}" "koppen-climate-map-${GITHUB_REF_NAME}-dist.zip" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

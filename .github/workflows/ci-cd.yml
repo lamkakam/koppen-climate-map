@@ -1,4 +1,4 @@
-name: CI/CD
+name: CI
 
 on:
   pull_request:
@@ -36,7 +36,7 @@ jobs:
 
       - name: Skip full CI
         if: steps.changes.outputs.markdown_only == 'true'
-        run: echo "Markdown-only change detected; full CI/CD workflow skipped."
+        run: echo "Markdown-only change detected; full CI workflow skipped."
 
       - name: Setup Node
         if: steps.changes.outputs.markdown_only != 'true'
@@ -68,8 +68,6 @@ jobs:
       - name: Build
         if: steps.changes.outputs.markdown_only != 'true'
         run: npm run build
-        env:
-          GITHUB_PAGES: ${{ github.event_name == 'push' && 'true' || 'false' }}
 
       - name: Install Playwright browsers
         if: steps.changes.outputs.markdown_only != 'true'
@@ -78,26 +76,3 @@ jobs:
       - name: E2E tests
         if: steps.changes.outputs.markdown_only != 'true'
         run: npm run test:e2e
-
-      - name: Upload Pages artifact
-        if: github.event_name == 'push'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    name: Deploy to GitHub Pages
-    if: github.event_name == 'push'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v4
