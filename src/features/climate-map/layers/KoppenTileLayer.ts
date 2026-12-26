@@ -1,5 +1,6 @@
 import { TileLayer } from '@deck.gl/geo-layers';
 import type { TileLayerProps } from '@deck.gl/geo-layers';
+// biome-ignore lint/correctness/noUndeclaredDependencies: type-only import of a deck.gl transitive dependency
 import type { SamplerProps } from '@luma.gl/core';
 
 import { KoppenBitmapLayer } from './KoppenBitmapLayer';
