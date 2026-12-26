@@ -58,6 +58,11 @@ jobs:
       - name: Create GitHub Release
         run: |
           zip_name="koppen-climate-map-${GITHUB_REF_NAME}-dist.zip"
-          gh release create "${GITHUB_REF_NAME}" "${zip_name}" --title "${GITHUB_REF_NAME}" --notes "Release ${GITHUB_REF_NAME}" --verify-tag
+          # Publishing a release from the GitHub UI also pushes the tag, so the release may already exist.
+          if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${zip_name}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "${zip_name}" --title "${GITHUB_REF_NAME}" --notes "Release ${GITHUB_REF_NAME}" --verify-tag
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
